@@ -8,6 +8,7 @@
 declare namespace Cloudflare {
   interface Env {
     LOADER: WorkerLoader;
+    BROWSER: Fetcher;
     AI: Ai;
     GITHUB_CLIENT_ID: string;
     GITHUB_CLIENT_SECRET: string;

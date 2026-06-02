@@ -37,6 +37,7 @@ import type { MyAssistant } from "../../agents/assistant/agents/my-assistant/age
 export type Env = {
   AssistantDirectory: DurableObjectNamespace<AssistantDirectory>;
   MyAssistant: DurableObjectNamespace<MyAssistant>;
+  BROWSER: Fetcher;
   LOADER: WorkerLoader;
 };
 
