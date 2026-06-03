@@ -214,6 +214,11 @@ export class AssistantDirectory extends Think<Env, DirectoryState> {
 
   @callable()
   async deleteChat(id: string): Promise<void> {
+    if (this.hasSubAgent(MyAssistant, id)) {
+      const chat = await this.subAgent(MyAssistant, id);
+      await chat.closeBrowserSession();
+    }
+
     // Wipe the facet (idempotent — safe if already gone), then drop
     // its metadata. Order doesn't matter for correctness since the
     // registry is authoritative, but we do the facet first so a crash
@@ -221,6 +226,16 @@ export class AssistantDirectory extends Think<Env, DirectoryState> {
     await this.deleteSubAgent(MyAssistant, id);
     this.sql`DELETE FROM chat_meta WHERE id = ${id}`;
     this._refreshState();
+  }
+
+  @callable()
+  async closeBrowserSessions(): Promise<void> {
+    await Promise.all(
+      this.listSubAgents(MyAssistant).map(async ({ name }) => {
+        const chat = await this.subAgent(MyAssistant, name);
+        await chat.closeBrowserSession();
+      })
+    );
   }
 
   /**
