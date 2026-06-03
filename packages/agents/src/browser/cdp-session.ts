@@ -222,49 +222,6 @@ export class CdpSession {
   }
 }
 
-/**
- * Connect to a browser via the Browser Rendering binding (Fetcher).
- * Establishes a CDP WebSocket through the binding's fetch interface.
- */
-export async function connectBrowser(
-  browser: Fetcher,
-  timeoutMs?: number
-): Promise<CdpSession> {
-  const response = await browser.fetch(
-    "https://localhost/v1/devtools/browser",
-    {
-      headers: { Upgrade: "websocket" }
-    }
-  );
-
-  const ws = response.webSocket;
-  if (!ws) {
-    throw new Error(
-      "Browser Rendering binding did not return a WebSocket. " +
-        "Ensure the 'browser' binding is configured in wrangler.jsonc."
-    );
-  }
-
-  const sessionId = response.headers.get("cf-browser-session-id");
-  if (!sessionId) {
-    throw new Error(
-      "Browser Rendering binding did not include a session ID when opening the CDP WebSocket"
-    );
-  }
-
-  ws.accept();
-  return new CdpSession(
-    ws,
-    timeoutMs,
-    () => {
-      void browser.fetch(`https://localhost/v1/devtools/browser/${sessionId}`, {
-        method: "DELETE"
-      });
-    },
-    sessionId
-  );
-}
-
 const LOCALHOST_HOSTS = new Set([
   "localhost",
   "127.0.0.1",
