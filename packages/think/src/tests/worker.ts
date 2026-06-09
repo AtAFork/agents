@@ -26,7 +26,12 @@ export {
   ThinkAgentToolParent,
   StuckThinkAgentToolChild,
   ThinkExtensionHookAgent,
-  ThinkMessengerRouteTestAgent
+  ThinkMessengerRouteTestAgent,
+  ThinkOnStartReconcileFailureAgent,
+  ThinkOnStartHydrationFailureAgent,
+  ThinkWindowedHydrationAgent,
+  ThinkMediaEvictionAgent,
+  ThinkMediaEvictionAutoAgent
 } from "./agents";
 
 import type {
@@ -53,7 +58,12 @@ import type {
   ThinkAgentToolParent,
   StuckThinkAgentToolChild,
   ThinkExtensionHookAgent,
-  ThinkMessengerRouteTestAgent
+  ThinkMessengerRouteTestAgent,
+  ThinkOnStartReconcileFailureAgent,
+  ThinkOnStartHydrationFailureAgent,
+  ThinkWindowedHydrationAgent,
+  ThinkMediaEvictionAgent,
+  ThinkMediaEvictionAutoAgent
 } from "./agents";
 
 export type Env = {
@@ -81,6 +91,11 @@ export type Env = {
   StuckThinkAgentToolChild: DurableObjectNamespace<StuckThinkAgentToolChild>;
   ThinkExtensionHookAgent: DurableObjectNamespace<ThinkExtensionHookAgent>;
   ThinkMessengerRouteTestAgent: DurableObjectNamespace<ThinkMessengerRouteTestAgent>;
+  ThinkOnStartReconcileFailureAgent: DurableObjectNamespace<ThinkOnStartReconcileFailureAgent>;
+  ThinkOnStartHydrationFailureAgent: DurableObjectNamespace<ThinkOnStartHydrationFailureAgent>;
+  ThinkWindowedHydrationAgent: DurableObjectNamespace<ThinkWindowedHydrationAgent>;
+  ThinkMediaEvictionAgent: DurableObjectNamespace<ThinkMediaEvictionAgent>;
+  ThinkMediaEvictionAutoAgent: DurableObjectNamespace<ThinkMediaEvictionAutoAgent>;
   LOADER: WorkerLoader;
 };
 

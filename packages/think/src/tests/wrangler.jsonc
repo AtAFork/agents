@@ -106,6 +106,26 @@
       {
         "class_name": "ThinkMessengerRouteTestAgent",
         "name": "ThinkMessengerRouteTestAgent"
+      },
+      {
+        "class_name": "ThinkOnStartReconcileFailureAgent",
+        "name": "ThinkOnStartReconcileFailureAgent"
+      },
+      {
+        "class_name": "ThinkOnStartHydrationFailureAgent",
+        "name": "ThinkOnStartHydrationFailureAgent"
+      },
+      {
+        "class_name": "ThinkWindowedHydrationAgent",
+        "name": "ThinkWindowedHydrationAgent"
+      },
+      {
+        "class_name": "ThinkMediaEvictionAgent",
+        "name": "ThinkMediaEvictionAgent"
+      },
+      {
+        "class_name": "ThinkMediaEvictionAutoAgent",
+        "name": "ThinkMediaEvictionAutoAgent"
       }
     ]
   },
@@ -137,7 +157,12 @@
         "ThinkAgentToolParent",
         "StuckThinkAgentToolChild",
         "ThinkExtensionHookAgent",
-        "ThinkMessengerRouteTestAgent"
+        "ThinkMessengerRouteTestAgent",
+        "ThinkOnStartReconcileFailureAgent",
+        "ThinkOnStartHydrationFailureAgent",
+        "ThinkWindowedHydrationAgent",
+        "ThinkMediaEvictionAgent",
+        "ThinkMediaEvictionAutoAgent"
       ],
       "tag": "v1"
     }
