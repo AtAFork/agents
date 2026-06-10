@@ -18,6 +18,7 @@ export {
 
 export {
   createBrowserSessionManager,
+  DEFAULT_SWEEP_IDLE_MS,
   DurableBrowserSessionStore,
   hasDynamicBrowserSession,
   hasReusableBrowserSession,
@@ -28,7 +29,10 @@ export {
   type BrowserSessionStore,
   type DynamicBrowserSessionOptions,
   type ReusableBrowserSessionOptions,
-  type StoredBrowserSession
+  type StoredBrowserSession,
+  type StoredBrowserSessionOptions,
+  type SweepOptions,
+  type SweepResult
 } from "./session-manager";
 
 export {

@@ -79,10 +79,17 @@ interface SearchableCdpSpec {
 const MISSING_BROWSER_CONFIG =
   "Either 'browser' (Fetcher binding) or 'cdpUrl' must be provided";
 
-const specCache = new Map<
-  string,
-  { spec: SearchableCdpSpec; cachedAt: number }
->();
+interface SpecCacheEntry {
+  spec: SearchableCdpSpec;
+  cachedAt: number;
+}
+
+// `cdpUrl` specs are keyed by endpoint+headers; Browser Rendering specs are
+// keyed by the binding itself (a WeakMap) so two different bindings in the same
+// isolate don't share an entry. The CDP protocol is identical across bindings,
+// but per-binding keys avoid surprising cross-binding cache reads.
+const urlSpecCache = new Map<string, SpecCacheEntry>();
+const bindingSpecCache = new WeakMap<Fetcher, SpecCacheEntry>();
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -122,17 +129,21 @@ function getSpecCacheKey(
   return `${source}:${JSON.stringify(headerEntries)}`;
 }
 
-async function getCachedSpec(
-  key: string,
+async function getCachedSpec<K>(
+  cache: {
+    get(key: K): SpecCacheEntry | undefined;
+    set(key: K, entry: SpecCacheEntry): void;
+  },
+  key: K,
   load: () => Promise<{ domains?: RawCdpDomain[] }>
 ): Promise<SearchableCdpSpec> {
-  const cached = specCache.get(key);
+  const cached = cache.get(key);
   if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
     return cached.spec;
   }
 
   const spec = normalizeCdpSpec(await load());
-  specCache.set(key, { spec, cachedAt: Date.now() });
+  cache.set(key, { spec, cachedAt: Date.now() });
   return spec;
 }
 
@@ -142,23 +153,27 @@ async function fetchCdpSpecFromUrl(
 ): Promise<SearchableCdpSpec> {
   const endpoint = new URL("/json/protocol", cdpBaseUrl).toString();
 
-  return getCachedSpec(getSpecCacheKey(endpoint, headers), async () => {
-    const response = await fetch(endpoint, { headers });
+  return getCachedSpec(
+    urlSpecCache,
+    getSpecCacheKey(endpoint, headers),
+    async () => {
+      const response = await fetch(endpoint, { headers });
 
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch CDP spec from ${endpoint}: ${response.status}`
-      );
+      if (!response.ok) {
+        throw new Error(
+          `Failed to fetch CDP spec from ${endpoint}: ${response.status}`
+        );
+      }
+
+      return (await response.json()) as { domains?: RawCdpDomain[] };
     }
-
-    return (await response.json()) as { domains?: RawCdpDomain[] };
-  });
+  );
 }
 
 async function fetchCdpSpecFromBrowser(
   browser: Fetcher
 ): Promise<SearchableCdpSpec> {
-  return getCachedSpec("browser-binding", async () => {
+  return getCachedSpec(bindingSpecCache, browser, async () => {
     const createResponse = await browser.fetch(
       "https://localhost/v1/devtools/browser",
       {
@@ -290,6 +305,12 @@ const CDP_SESSION_METHOD_TYPES = `
 	 * In dynamic mode, browser calls are one-shot until this is called. Use this
 	 * only when the task needs browser tabs, cookies, localStorage, or navigation
 	 * state to persist across multiple execute calls.
+	 *
+	 * Call this FIRST, before any browser work you want to keep. In dynamic mode,
+	 * commands issued before startSession() run on a throwaway one-shot session
+	 * that is discarded as soon as the execute call returns — startSession() does
+	 * not adopt that session, it creates a fresh one. So navigating or logging in
+	 * and only then calling startSession() loses that tab/cookie/navigation state.
 	 */
 	startSession: () => Promise<BrowserSessionInfo>;
 	/**

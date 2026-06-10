@@ -38,7 +38,7 @@ When the Browser Rendering binding is available, the host uses the binding's dev
 - Fetching the spec at runtime adds a small amount of latency compared with a bundled JSON file, so the implementation keeps a short in-memory cache.
 - The cache is intentionally shallow and process-local. It reduces repeated fetches during a session without introducing persistence, invalidation complexity, or versioned assets.
 - One-shot browser sessions make reasoning about cleanup easy, but longer workflows need to fit inside one tool invocation.
-- Reusable and dynamic sessions support longer workflows but create lifecycle responsibility for the caller. If the caller does not close the session, Browser Run continues until its inactivity timeout.
+- Reusable and dynamic sessions support longer workflows but create lifecycle responsibility for the caller. If the caller does not close the session, Browser Run continues until its inactivity timeout. `BrowserSessionManager.sweep()` lets a recurring alarm/scheduled task reclaim sessions idle past a threshold (defaulting to `keepAliveMs`) so stored session ids and Browser Run sessions are cleaned up deterministically rather than waiting on the server-side timeout.
 - The Browser Rendering binding is now the default local-development path, which is much simpler for users, but it means local behavior depends on the Wrangler/Miniflare version providing the devtools endpoints.
 
 ## Verification

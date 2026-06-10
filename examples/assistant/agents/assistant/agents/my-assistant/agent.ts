@@ -4,7 +4,8 @@ import {
   Think,
   Session,
   skills,
-  defaultContextOverflowClassifier
+  defaultContextOverflowClassifier,
+  defineScheduledTasks
 } from "@cloudflare/think";
 import bundledSkills from "agents:skills";
 import {
@@ -143,6 +144,25 @@ export class MyAssistant extends Think<Env> {
     return skills.runner({
       loader: this.env.LOADER,
       workspaceInstance: this.workspace
+    });
+  }
+
+  // Reclaim this chat's reusable browser session once it has been idle past
+  // its keep-alive window. Without this, a session the model never explicitly
+  // closes lingers until Browser Run's own inactivity timeout; the sweep makes
+  // cleanup deterministic and frees the stored session id. `sweep()` is a no-op
+  // until a dynamic session has actually been started, so this is cheap.
+  override getScheduledTasks() {
+    return defineScheduledTasks({
+      sweepBrowserSession: {
+        schedule: "every 15 minutes",
+        handler: async () => {
+          const { swept } = await createBrowserSessionManager(
+            this._browserProviderOptions()
+          ).sweep();
+          if (swept) this._broadcastBrowserSessionChange();
+        }
+      }
     });
   }
 

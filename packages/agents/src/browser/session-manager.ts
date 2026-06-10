@@ -90,8 +90,8 @@ export class DurableBrowserSessionStore implements BrowserSessionStore {
   }
 }
 
-export interface ReusableBrowserSessionOptions {
-  mode: "reuse";
+/** Shared configuration for the store-backed session modes (`reuse`, `dynamic`). */
+export interface StoredBrowserSessionOptions {
   /** Logical owner key for the stored Browser Run session id. */
   key?: string;
   /** Durable storage for the Browser Run session id. */
@@ -100,14 +100,12 @@ export interface ReusableBrowserSessionOptions {
   keepAliveMs?: number;
 }
 
-export interface DynamicBrowserSessionOptions {
+export interface ReusableBrowserSessionOptions extends StoredBrowserSessionOptions {
+  mode: "reuse";
+}
+
+export interface DynamicBrowserSessionOptions extends StoredBrowserSessionOptions {
   mode: "dynamic";
-  /** Logical owner key for the stored Browser Run session id. */
-  key?: string;
-  /** Durable storage for the Browser Run session id. */
-  store: BrowserSessionStore;
-  /** Browser Run inactivity timeout. Browser Run currently caps this server-side. */
-  keepAliveMs?: number;
 }
 
 export type BrowserSessionOptions =
@@ -120,13 +118,39 @@ export interface BrowserLease {
   release(): Promise<void>;
 }
 
+export interface SweepOptions {
+  /**
+   * Close the stored session if it has been idle (no acquire/start/reset)
+   * for at least this many milliseconds. Defaults to the session's
+   * `keepAliveMs`, or {@link DEFAULT_SWEEP_IDLE_MS} when neither is set.
+   */
+  maxIdleMs?: number;
+}
+
+export interface SweepResult {
+  /** Whether a stored session was closed by this sweep. */
+  swept: boolean;
+  /** The session id that was closed, if any. */
+  sessionId?: string;
+}
+
 export interface BrowserSessionManager {
   acquire(): Promise<BrowserLease>;
   start(): Promise<BrowserSessionInfo | undefined>;
   info(): Promise<BrowserSessionInfo | undefined>;
   close(): Promise<void>;
   reset(): Promise<BrowserSessionInfo | undefined>;
+  /**
+   * Close the stored reusable session if it has been idle past the threshold.
+   * Intended to be called from a recurring alarm/scheduled task so orphaned
+   * Browser Run sessions are reclaimed deterministically instead of lingering
+   * until Browser Run's own inactivity timeout. No-op for one-shot sessions.
+   */
+  sweep(options?: SweepOptions): Promise<SweepResult>;
 }
+
+/** Default idle window used by {@link BrowserSessionManager.sweep}. */
+export const DEFAULT_SWEEP_IDLE_MS = 10 * 60 * 1000;
 
 const MISSING_BROWSER_CONFIG =
   "Either 'browser' (Fetcher binding) or 'cdpUrl' must be provided";
@@ -170,6 +194,10 @@ class OneShotBrowserSessionManager implements BrowserSessionManager {
 
   async reset(): Promise<BrowserSessionInfo | undefined> {
     return undefined;
+  }
+
+  async sweep(): Promise<SweepResult> {
+    return { swept: false };
   }
 }
 
@@ -254,6 +282,26 @@ class ReusableBrowserSessionManager implements BrowserSessionManager {
         sessionId: stored.sessionId,
         targets: await listBrowserTargets(this.browser, stored.sessionId)
       };
+    });
+  }
+
+  async sweep(options?: SweepOptions): Promise<SweepResult> {
+    return this.#withLock(async () => {
+      const stored = await this.sessionOptions.store.get(this.#key());
+      if (!stored) return { swept: false };
+
+      const maxIdleMs =
+        options?.maxIdleMs ??
+        this.sessionOptions.keepAliveMs ??
+        DEFAULT_SWEEP_IDLE_MS;
+      const idleMs = Date.now() - stored.updatedAt;
+      if (idleMs < maxIdleMs) {
+        return { swept: false };
+      }
+
+      await deleteBrowserSession(this.browser, stored.sessionId);
+      await this.sessionOptions.store.delete(this.#key());
+      return { swept: true, sessionId: stored.sessionId };
     });
   }
 
@@ -376,6 +424,10 @@ class DynamicBrowserSessionManager implements BrowserSessionManager {
 
   async reset(): Promise<BrowserSessionInfo | undefined> {
     return this.#reusable.reset();
+  }
+
+  async sweep(options?: SweepOptions): Promise<SweepResult> {
+    return this.#reusable.sweep(options);
   }
 }
 

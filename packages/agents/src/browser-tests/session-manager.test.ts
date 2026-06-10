@@ -454,6 +454,113 @@ describe("createBrowserSessionManager", () => {
     ).toBe(true);
   });
 
+  it("sweeps reusable sessions idle past keepAliveMs", async () => {
+    const { browser, requests } = createFakeBrowser();
+    const store = new MemorySessionStore();
+    store.set("default", {
+      sessionId: "session-1",
+      createdAt: Date.now() - 600_000,
+      updatedAt: Date.now() - 600_000
+    });
+    const manager = createBrowserSessionManager({
+      browser,
+      session: { mode: "reuse", store, keepAliveMs: 120_000 }
+    });
+
+    const result = await manager.sweep();
+
+    expect(result).toEqual({ swept: true, sessionId: "session-1" });
+    expect(store.sessions.has("default")).toBe(false);
+    expect(
+      requests.filter(
+        (request) =>
+          request.method === "DELETE" && request.url.includes("session-1")
+      )
+    ).toHaveLength(1);
+  });
+
+  it("keeps reusable sessions still inside the idle window", async () => {
+    const { browser, requests } = createFakeBrowser();
+    const store = new MemorySessionStore();
+    store.set("default", {
+      sessionId: "session-1",
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    const manager = createBrowserSessionManager({
+      browser,
+      session: { mode: "reuse", store, keepAliveMs: 120_000 }
+    });
+
+    const result = await manager.sweep();
+
+    expect(result).toEqual({ swept: false });
+    expect(store.sessions.get("default")?.sessionId).toBe("session-1");
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+  });
+
+  it("honors an explicit maxIdleMs override when sweeping", async () => {
+    const { browser } = createFakeBrowser();
+    const store = new MemorySessionStore();
+    store.set("default", {
+      sessionId: "session-1",
+      createdAt: Date.now() - 5_000,
+      updatedAt: Date.now() - 5_000
+    });
+    const manager = createBrowserSessionManager({
+      browser,
+      session: { mode: "reuse", store, keepAliveMs: 600_000 }
+    });
+
+    expect(await manager.sweep({ maxIdleMs: 60_000 })).toEqual({
+      swept: false
+    });
+    expect(await manager.sweep({ maxIdleMs: 1_000 })).toEqual({
+      swept: true,
+      sessionId: "session-1"
+    });
+    expect(store.sessions.has("default")).toBe(false);
+  });
+
+  it("treats sweep as a no-op when no session is stored", async () => {
+    const { browser, requests } = createFakeBrowser();
+    const store = new MemorySessionStore();
+    const manager = createBrowserSessionManager({
+      browser,
+      session: { mode: "reuse", store }
+    });
+
+    expect(await manager.sweep()).toEqual({ swept: false });
+    expect(requests.some((request) => request.method === "DELETE")).toBe(false);
+  });
+
+  it("never sweeps one-shot sessions", async () => {
+    const { browser } = createFakeBrowser();
+    const manager = createBrowserSessionManager({ browser });
+
+    expect(await manager.sweep()).toEqual({ swept: false });
+  });
+
+  it("sweeps the underlying reusable session in dynamic mode", async () => {
+    const { browser } = createFakeBrowser();
+    const store = new MemorySessionStore();
+    store.set("default", {
+      sessionId: "session-1",
+      createdAt: Date.now() - 600_000,
+      updatedAt: Date.now() - 600_000
+    });
+    const manager = createBrowserSessionManager({
+      browser,
+      session: { mode: "dynamic", store, keepAliveMs: 120_000 }
+    });
+
+    expect(await manager.sweep()).toEqual({
+      swept: true,
+      sessionId: "session-1"
+    });
+    expect(store.sessions.has("default")).toBe(false);
+  });
+
   it("does not release the dynamic reusable lock before returning the lease", async () => {
     const { browser, requests } = createFakeBrowser();
     const store = new MemorySessionStore();

@@ -319,8 +319,14 @@ export class DynamicWorkerExecutor implements Executor {
     const normalized = normalizeCode(code);
     const timeoutMs = this.#timeout;
 
-    // Validate provider names.
+    // Validate provider names. Each provider is declared as a top-level
+    // `const <name>` inside the generated `evaluate()` body, so a provider
+    // name must not collide with the harness's own locals/imports or with the
+    // JS globals the harness relies on (e.g. `Promise.race`, `setTimeout`,
+    // `new Error`, `console`) — shadowing those would break execution in
+    // confusing ways.
     const RESERVED_NAMES = new Set([
+      // Harness internals (locals/imports/classes in the generated module).
       "__dispatchers",
       "__logs",
       "__CODEMODE_BINARY_TAG",
@@ -329,7 +335,14 @@ export class DynamicWorkerExecutor implements Executor {
       "__encodeCodemodeValue",
       "__decodeCodemodeValue",
       "__stringifyForCodemode",
-      "__parseForCodemode"
+      "__parseForCodemode",
+      "WorkerEntrypoint",
+      "CodeExecutor",
+      // Globals the generated harness code depends on.
+      "Promise",
+      "setTimeout",
+      "Error",
+      "console"
     ]);
     const VALID_IDENT = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
     const seenNames = new Set<string>();
